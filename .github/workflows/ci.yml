@@ -82,7 +82,7 @@ jobs:
         with:
           submodules: recursive
           repository: koromerzhin/lampy
-          ref: '4.4.0'
+          ref: '6.1.1'
           path: lampy
 
       - name: Setup cache
@@ -105,16 +105,16 @@ jobs:
       
       - name: Setup database and infrastructure
         run: |
-          task laravel:copysql
-          cd lampy && task lampy:exec
+          task copysql
+          cd lampy && task exec
       
       - name: Deploy containers
         run: |
-          task laravel:getpull-image
-          task laravel:getapacheconf
+          task getpull-image
+          task getapacheconf
           task create:apps
-          task laravel:deploy
-          task laravel:waiting
+          task deploy
+          task waiting
       # === LINTING PHASE ===
       - name: Frontend linting
         run: |
@@ -123,7 +123,7 @@ jobs:
       
       - name: Setup PHP tools and permissions
         run: |
-          task laravel:ls
+          task ls
           sudo chown -R "$USER:$USER" "./apps"
           sudo chmod -R 755 "./apps"
       

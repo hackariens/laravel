@@ -3,9 +3,6 @@ networks:
     external: true
   serverlampy:
     external: true
-  net:
-    driver: overlay
-    attachable: true
 services:
   www:
     image: koromerzhin/php:8.4.25-apache

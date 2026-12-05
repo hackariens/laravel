@@ -19,7 +19,7 @@ vars:
   ENVIRONMENT: '{{.ENVIRONMENT | default "development"}}'
   STACK_NAME: '{{.STACK | default "laravel"}}'
   FOLDERSQL: '{{.FOLDERSQL | default "database_init"}}'
-  FILESQL: '{{.FILESQL | default "dump.sql"}}'
+  FILESQL: '{{.FILESQL | default "01_laravel.sql"}}'
   FOLDERLAMPY: '{{.FOLDERLAMPY | default "lampy"}}'
   SERVERNAME: '{{.SERVERNAME | default "laravel.traefik.me"}}'
   DOCKERCOMPOSEFILE: '{{.DOCKERCOMPOSEFILE | default "docker-compose-lampy.yml"}}'
@@ -63,7 +63,7 @@ tasks:
     cmds:
     - task: default
 
-  laravel:getapacheconf:
+  getapacheconf:
     desc: "Récupère la configuration Apache depuis l'image Docker"
     silent: true
     cmds:
@@ -86,7 +86,7 @@ tasks:
         SERVERNAME: "{{.SERVERNAME}}"
         APACHE_DOCUMENT_ROOT: "/var/www/public"
 
-  laravel:copysql:
+  copysql:
     desc: "Copie le fichier SQL de dump dans le dossier laravel"
     silent: true
     cmds:
@@ -96,7 +96,7 @@ tasks:
         DEST_DIR: "{{.FOLDERLAMPY}}/mariadb_init/"
         FORCE: true
 
-  laravel:getpull-image:
+  getpull-image:
     desc: "Télécharge les images Docker définies dans le docker-compose.yml"
     silent: true
     cmds:
@@ -104,7 +104,7 @@ tasks:
       vars:
         COMPOSE_FILE: "{{.DOCKERCOMPOSEFILE}}"
 
-  laravel:deploy:
+  deploy:
     desc: "Déploie les stacks Docker définies dans les fichiers docker-compose"
     silent: true
     cmds:
@@ -113,7 +113,7 @@ tasks:
         COMPOSE_FILE: "{{.DOCKERCOMPOSEFILE}}"
         STACK_NAME: "{{.STACK_NAME}}"
 
-  laravel:waiting:
+  waiting:
     desc: "Attend que les services soient opérationnels"
     silent: true
     cmds:
@@ -122,7 +122,7 @@ tasks:
         CONTAINERS: "www"
         STACK_NAME: "{{.STACK_NAME}}"
 
-  laravel:ls:
+  ls:
     desc: "Liste les stacks et services Docker"
     silent: true
     cmds:
@@ -130,18 +130,19 @@ tasks:
       vars:
         STACK_NAME: "{{.STACK_NAME}}"
 
-  laravel:exec:
+  exec:
     desc: "Exécute une commande dans un conteneur en cours d'exécution"
     silent: true
     cmds:
-    - task: laravel:copysql
-    - task: laravel:getapacheconf
-    - task: laravel:getpull-image
-    - task: laravel:deploy
-    - task: laravel:waiting
-    - task: laravel:ls
+    - task: copysql
+    - task: getapacheconf
+    - task: getpull-image
+    - task -d "{{.FOLDERLAMPY}}" sql FILE="mariadb_init/{{.FILESQL}}"
+    - task: deploy
+    - task: waiting
+    - task: ls
 
-  laravel:download-phar:
+  download-phar:
     desc: "Télécharger les différents fichiers phar"
     silent: true
     cmds:
@@ -149,13 +150,13 @@ tasks:
       vars:
         TOOLS_DIR: ./../apps
 
-  laravel:bash:
+  shell:
     desc: "Ouvre un shell bash dans le conteneur www"
     silent: true
     cmds:
     - task: docker:stack:shell
       vars:
-        STACK_NAME: "laravel"
+        STACK_NAME: "{{.PROJECT_NAME}}"
         SERVICE_NAME: "www"
 
   create:apps:
@@ -164,7 +165,7 @@ tasks:
     cmds:
     - docker run --rm -v $(pwd):/var/www -w /var/www $(awk '/www:/ {f=1} f && /image:/ {print $2; exit}' {{.DOCKERCOMPOSEFILE}}) composer create-project laravel/laravel apps --no-interaction
 
-  laravel:cmd-exec:
+  cmd:
     desc: "Affiche les informations Symfony"
     silent: true
     vars:
@@ -172,7 +173,7 @@ tasks:
     cmds:
     - task: docker:stack:exec
       vars:
-        STACK_NAME: "laravel"
+        STACK_NAME: "{{.PROJECT_NAME}}"
         SERVICE_NAME: "www"
         COMMAND: "{{.COMMAND}}"
         INTERACTIVE: "{{.INTERACTIVE}}"
@@ -183,7 +184,7 @@ tasks:
     vars:
       CMD: '{{.CMD | default ""}}'
     cmds:
-    - task: laravel:cmd-exec
+    - task: cmd
       vars:
         COMMAND: "composer {{.CMD}}"
 
@@ -250,3 +251,23 @@ tasks:
     - task: composer:exec
       vars:
         CMD: "install --no-progress --prefer-dist --optimize-autoloader --no-dev"
+
+  remove:
+    desc: "Remove stack {{.PROJECT_NAME}}"
+    cmds:
+    - task: docker:stack:remove
+      vars:
+        STACK_NAME: "{{.PROJECT_NAME}}"
+
+  hooks:install:
+    desc: "Active les hooks Git versionnés (.githooks)"
+    cmds:
+    - git config core.hooksPath .githooks
+    - chmod +x .githooks/*
+    - echo "✅ Hooks Git activés (.githooks)"
+
+  hooks:uninstall:
+    desc: "Désinstalle les hooks Git (revient aux hooks par défaut)"
+    cmds:
+    - git config --unset core.hooksPath || true
+    - echo "✅ Hooks Git désinstallés"
