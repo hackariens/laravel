@@ -19,7 +19,6 @@ services:
         apache2-foreground
       "
     networks:
-      - net
       - serverlampy
       - proxylampy
     deploy:
